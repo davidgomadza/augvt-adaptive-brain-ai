@@ -1,0 +1,278 @@
+<!--
+Adaptive Brain AI (AugVT-style) — Frontend HTML
+Filename: Adaptive_Brain_AI_with_Live_API_Integration.html
+Author: David Gomadza (generated)
+
+This single-file prototype includes:
+- AugVT-style UI for typing thoughts
+- AANIC DAC simulated codec and real-time waveform visualization (Canvas)
+- Session memory and adaptive behavior
+- Buttons for multi-task functions (translate, summarize, emotion, 7-forms)
+- Live API integration placeholders to call backend endpoints for Claude and LLaMA:
+    POST /api/claude    -> { input: string }  returns { text: string }
+    POST /api/llama     -> { input: string }  returns { text: string }
+    POST /api/db82698   -> { query: string }  returns { result: any }
+- Graceful fallback to simulated AI if backend is unavailable
+
+HOW TO USE / DEPLOY
+1. Save this file and open it in a browser for front-end demo. It will work fully with simulated AI.
+2. To enable live AI, implement a small backend (example Node/Express snippet below) and provide environment variables / API keys for your target models (Anthropic Claude, Meta LLaMA, etc.).
+
+SAMPLE NODE/EXPRESS BACKEND (paste into server.js)
+-------------------------------------------------
+// npm install express node-fetch body-parser
+const express = require('express');
+const fetch = require('node-fetch');
+const bodyParser = require('body-parser');
+const app = express();
+app.use(bodyParser.json());
+
+// Example: proxy to Anthropic Claude (replace with your own credentials / SDK)
+app.post('/api/claude', async (req, res) => {
+  const input = req.body.input || '';
+  try {
+    // Replace below with official Anthropic SDK or API endpoint
+    // const resp = await fetch('https://api.anthropic.com/v1/complete', { ... })
+    // const data = await resp.json();
+    // res.json({ text: data.completion });
+
+    // MOCK — For testing return simulated response
+    res.json({ text: "[Claude simulated reply for] " + input });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Example: proxy to LLaMA endpoint (hosted or via Hugging Face)
+app.post('/api/llama', async (req, res) => {
+  const input = req.body.input || '';
+  try {
+    // Call your LLaMA-hosted endpoint here
+    res.json({ text: "[LLaMA simulated reply for] " + input });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Example DB 82698 endpoint
+app.post('/api/db82698', async (req, res) => {
+  const query = req.body.query || '';
+  // Implement real DB lookup here. For now return mock
+  res.json({ result: { query, found: true, data: 'Mock data from DB 82698' } });
+});
+
+app.listen(3000, () => console.log('Server running on http://localhost:3000'));
+
+SECURITY NOTES
+- Never commit API keys to client-side code. Keep keys only on the backend.
+- Add CORS and authentication to your backend for production.
+
+LICENSE
+- This is a prototype/demo. You own the content you provided (AANIC, 7 forms, etc.).
+
+--><!doctype html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Adaptive Brain AI — Live API Integration</title>
+<style>
+  :root{--bg:#0f1724;--card:#111420;--accent:#00d1ff;--muted:#94a3b8}
+  body{font-family:Inter,Segoe UI,Arial;background:linear-gradient(180deg,#071023 0%, #071028 100%);color:#e6eef6;margin:0;padding:24px}
+  .wrap{max-width:1000px;margin:0 auto;background:var(--card);padding:20px;border-radius:12px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+  header{display:flex;align-items:center;gap:16px}
+  header h1{margin:0;color:var(--accent);font-size:20px}
+  .controls{display:flex;gap:8px;margin-top:14px}
+  input[type=text]{flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.05);background:transparent;color:inherit}
+  button{background:var(--accent);color:#001;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:16px;margin-top:18px}
+  .panel{background:#0b1220;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+  #output{height:420px;overflow:auto;padding:8px;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;white-space:pre-wrap}
+  .tasks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .task{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px 10px;border-radius:8px;cursor:pointer}
+  .dac{margin-top:12px}
+  canvas{width:100%;height:140px;border-radius:8px;background:linear-gradient(180deg, rgba(0,0,0,0.15), rgba(255,255,255,0.02));display:block}
+  .small{font-size:12px;color:var(--muted)}
+  footer{margin-top:12px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>AugVT — Adaptive Brain AI (Live API Ready)</h1>
+      <div class="small">AANIC DAC • 7 Forms • DB 82698 • LLaMA • Claude</div>
+    </header><div class="controls">
+  <input id="userInput" type="text" placeholder="Type or simulate your thoughts..." />
+  <button id="decodeBtn">Decode</button>
+  <button id="sendClaude">Send → Claude</button>
+  <button id="sendLlama">Send → LLaMA</button>
+</div>
+
+<div class="grid">
+  <div class="panel">
+    <div class="tasks">
+      <div class="task" data-task="summarize">Summarize</div>
+      <div class="task" data-task="translate">Translate</div>
+      <div class="task" data-task="emotion">Emotion</div>
+      <div class="task" data-task="seven">7 Forms</div>
+      <div class="task" data-task="db">Query DB 82698</div>
+    </div>
+
+    <div id="output"></div>
+
+    <div class="small" style="margin-top:8px">Session Memory: <span id="memCount">0</span> entries</div>
+  </div>
+
+  <div class="panel">
+    <div class="dac">
+      <div class="small">AANIC DAC — Neural Waveform Visualizer</div>
+      <canvas id="dacCanvas" width="800" height="140"></canvas>
+      <div class="small" style="margin-top:8px">DAC Signal (hex sample): <span id="dacHex">--</span></div>
+    </div>
+
+    <div style="margin-top:12px">
+      <div class="small">Live API status:</div>
+      <div id="status" class="small">Claude: <span id="claudeStat">unknown</span> | LLaMA: <span id="llamaStat">unknown</span> | DB: <span id="dbStat">unknown</span></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Notes: To enable live AI, run a backend that proxies requests to your AI providers. See top of file for sample Node/Express snippet. Do not expose API keys in this front-end.
+</footer>
+
+  </div><script>
+// --- Frontend runtime logic ---
+const sessionMemory = [];
+const outputEl = document.getElementById('output');
+const inputEl = document.getElementById('userInput');
+const memCountEl = document.getElementById('memCount');
+const dacHexEl = document.getElementById('dacHex');
+
+// DAC canvas setup
+const canvas = document.getElementById('dacCanvas');
+const ctx = canvas.getContext('2d');
+let width = canvas.width; let height = canvas.height;
+
+function drawWave(samples){
+  ctx.clearRect(0,0,width,height);
+  ctx.beginPath();
+  const step = width / samples.length;
+  for(let i=0;i<samples.length;i++){
+    const x = i*step;
+    const v = (samples[i]/255)*height;
+    const y = height - v;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle = '#00d1ff'; ctx.lineWidth = 2; ctx.stroke();
+}
+
+function simulateDAC(input){
+  // create pseudo-random waveform from input
+  const bytes = input.split('').map(c=>c.charCodeAt(0)%256);
+  const memFactor = sessionMemory.length % 32;
+  const samples = new Array(200).fill(0).map((_,i)=>{
+    const idx = i % Math.max(1,bytes.length);
+    return (bytes.length?((bytes[idx]+memFactor*(i%3))%256):((i*7+memFactor)%256));
+  });
+  drawWave(samples);
+  dacHexEl.textContent = samples.slice(0,8).map(n=>n.toString(16).padStart(2,'0')).join(' ');
+  return samples;
+}
+
+function appendOutput(text){
+  const time = new Date().toLocaleTimeString();
+  outputEl.textContent = `[${time}] ${text}\n\n` + outputEl.textContent;
+}
+
+// --- Tasks ---
+function summarize(text){ return text.length>120? text.slice(0,120)+'...': text; }
+function translate(text){ return text.split('').reverse().join(''); }
+function emotion(text){ const moods=['Calm','Happy','Anxious','Sad','Excited','Neutral']; return moods[(text.length+sessionMemory.length)%moods.length]; }
+function sevenForms(text){ const forms=['Text','Voice','Gesture','Visual','Emotion','Signal','Neural']; return forms.map((f,i)=>`${f}: ${text.slice(0,i+1)}`).join('\n'); }
+
+// --- Button events ---
+document.getElementById('decodeBtn').addEventListener('click', async ()=>{
+  const val = inputEl.value.trim(); if(!val) { appendOutput('Please type thoughts to decode.'); return; }
+  sessionMemory.push(val); memCountEl.textContent = sessionMemory.length;
+  simulateDAC(val);
+  appendOutput('Adaptive Decode:\n'+
+    'Input: '+val+'\n'+
+    'Summary: '+summarize(val)+'\n'+
+    'Emotion: '+emotion(val)+'\n'+
+    '7-Forms:\n'+sevenForms(val)
+  );
+});
+
+// Quick tasks
+document.querySelectorAll('.task').forEach(btn=> btn.addEventListener('click', ()=>{
+  const task = btn.dataset.task; const val = inputEl.value.trim(); if(!val){ appendOutput('Type thoughts first.'); return; }
+  sessionMemory.push(val); memCountEl.textContent=sessionMemory.length; simulateDAC(val);
+  let out='';
+  if(task==='summarize') out='Summary: '+summarize(val);
+  if(task==='translate') out='Translate (sim): '+translate(val);
+  if(task==='emotion') out='Emotion: '+emotion(val);
+  if(task==='seven') out='7-Forms:\n'+sevenForms(val);
+  if(task==='db') callDB(val).then(r=> appendOutput('DB 82698 result:\n'+JSON.stringify(r))).catch(e=> appendOutput('DB error: '+e.message));
+  if(out) appendOutput(out);
+}));
+
+// --- Live API integration helpers ---
+async function callClaude(input){
+  // POST to backend /api/claude -> { input } returns { text }
+  try{
+    const res = await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input})});
+    if(!res.ok) throw new Error('Network');
+    const data = await res.json();
+    return data.text || '[no text]';
+  }catch(e){ return '[Claude fallback simulated] '+input; }
+}
+async function callLlama(input){
+  try{
+    const res = await fetch('/api/llama',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input})});
+    if(!res.ok) throw new Error('Network');
+    const data = await res.json();
+    return data.text || '[no text]';
+  }catch(e){ return '[LLaMA fallback simulated] '+input; }
+}
+async function callDB(query){
+  try{
+    const res = await fetch('/api/db82698',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
+    if(!res.ok) throw new Error('Network');
+    const data = await res.json();
+    return data.result || data;
+  }catch(e){ return {error:'DB fallback', query}; }
+}
+
+// send to Claude
+document.getElementById('sendClaude').addEventListener('click', async ()=>{
+  const val = inputEl.value.trim(); if(!val) { appendOutput('Type thoughts first.'); return; }
+  appendOutput('Sending to Claude...');
+  const reply = await callClaude(val);
+  appendOutput('Claude → '+reply);
+});
+
+// send to LLaMA
+document.getElementById('sendLlama').addEventListener('click', async ()=>{
+  const val = inputEl.value.trim(); if(!val) { appendOutput('Type thoughts first.'); return; }
+  appendOutput('Sending to LLaMA...');
+  const reply = await callLlama(val);
+  appendOutput('LLaMA → '+reply);
+});
+
+// Check backend status (simple ping)
+async function checkStatus(){
+  try{ const c = await fetch('/api/claude',{method:'OPTIONS'}); document.getElementById('claudeStat').textContent = c.ok ? 'online' : 'unknown'; }catch(e){ document.getElementById('claudeStat').textContent='offline'; }
+  try{ const l = await fetch('/api/llama',{method:'OPTIONS'}); document.getElementById('llamaStat').textContent = l.ok ? 'online' : 'unknown'; }catch(e){ document.getElementById('llamaStat').textContent='offline'; }
+  try{ const d = await fetch('/api/db82698',{method:'OPTIONS'}); document.getElementById('dbStat').textContent = d.ok ? 'online' : 'unknown'; }catch(e){ document.getElementById('dbStat').textContent='offline'; }
+}
+checkStatus();
+
+// Responsive canvas sizing
+function resizeCanvas(){ width = canvas.width = canvas.clientWidth; height = canvas.height = canvas.clientHeight; }
+window.addEventListener('resize', ()=>{ resizeCanvas(); drawWave([]); });
+resizeCanvas();
+
+</script></body>
+</html>
